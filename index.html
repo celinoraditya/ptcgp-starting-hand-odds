@@ -226,7 +226,9 @@ function model(st=S){
  for(const c of C)if(C.filter(d=>d.g===c.g).length>1)c.ver=c.poke?c.hp+' HP, Retreat '+c.ret:'';
  const idx=n=>gi.has(n)?gi.get(n):-1;
  const chain=g=>{const L=[g];let c=rep[g],k=0;while(c.kind!=='basic'){const j=idx(c.from);if(j<0||k++>3)return{bad:c};L.unshift(j);c=rep[j]}return L};
- const G=st.target,T={stad:G.stad?idx(G.stad):-1,act:null,bench:[],hand:G.hand.filter(Boolean).map(idx).filter(i=>i>=0)};
+ const G=st.target,gone=[G.stad,G.act,...G.bench,...G.hand].filter(n=>n&&idx(n)<0);
+ if(gone.length)return{err:`Your target includes ${[...new Set(gone)].join(', ')}, which isn't in your deck.`,gone:1};
+ const T={stad:G.stad?idx(G.stad):-1,act:null,bench:[],hand:G.hand.filter(Boolean).map(idx).filter(i=>i>=0)};
  if(G.act){const i=idx(G.act);if(i>=0){const L=chain(i);if(L.bad)return{err:`${L.bad.name} evolves from “${L.bad.from||'?'}”, which isn't in your deck. Fix its Evolves from field.`};T.act=L}}
  for(const n of G.bench.filter(Boolean)){const i=idx(n);if(i<0)continue;const L=chain(i);if(L.bad)return{err:`${L.bad.name} evolves from “${L.bad.from||'?'}”, which isn't in your deck. Fix its Evolves from field.`};T.bench.push(L)}
  if(T.stad<0&&!T.act&&!T.bench.length&&!T.hand.length)return{err:'Set at least one target: Stadium, Active, Bench or In hand.'};
