@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opening Hand Odds</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a precise tool for a competitive player
+   IDEA a tournament score sheet: deck list on the left, the odds posted large on the right
+   PICTURE the four probabilities (1st/2nd x turn 1/2) as huge numerals with a stacked bar of where turn-1 hits come from
+   COLOUR white / near-black, signal red for results, one grey for panels
+   TYPE Archivo wide 800 display + Archivo text
+   LAYOUT laptop: inputs left, sticky results right; phone: title, results, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--mute:light-dark(#5d5d5d,#a3a3a3);--panel:light-dark(#f3f3f1,#181818);--line:light-dark(#d6d6d2,#2e2e2e);--red:light-dark(#e4002b,#ff4d5e);--red2:light-dark(#f6b3bf,#6b1f29);--red3:light-dark(#fbe0e5,#3a171c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header{border-top:8px solid var(--ink);padding-bottom:8px}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;color:var(--mute);max-width:68ch}
+h2{font-stretch:112%;font-weight:800;font-size:20px;margin:0 0 10px;letter-spacing:-.01em}
+.wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);padding-top:8px;max-width:1300px}
+section{border-top:2px solid var(--ink);padding-top:14px;margin-bottom:28px}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--mute);padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.num{text-align:right}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input[type=text],input[type=number],select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;min-height:40px;width:100%}
+input[type=number]{width:5em}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--red)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button{cursor:pointer;border-radius:6px;min-height:44px;padding:8px 14px;border:1px solid var(--ink);background:var(--bg);font-weight:600}
+button:hover{background:var(--panel)}
+button.x{border:0;min-height:36px;padding:4px 10px;color:var(--mute);background:none;font-size:20px;line-height:1}
+button.go{background:var(--red);border-color:var(--red);color:#fff;width:100%;font-size:18px;font-stretch:112%;font-weight:800}
+button.go:hover{filter:brightness(1.08);background:var(--red)}
+button:disabled{opacity:.5;cursor:default}
+.count{float:right;font-stretch:112%;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.count.bad{color:var(--red)}
+.eff{color:var(--mute);font-size:14px}
+.req{background:var(--panel);border-radius:8px;padding:12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 2px 2px 12px;white-space:nowrap}
+.or{color:var(--mute);font-size:14px}
+.req select{width:auto;max-width:220px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.res{position:sticky;top:12px;align-self:start}
+.card{border:2px solid var(--ink);border-radius:10px;padding:16px}
+.grid4{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:0;margin:14px 0 6px}
+.grid4 div{padding:8px 6px;border-bottom:1px solid var(--line)}
+.grid4 .h{font-size:13px;color:var(--mute);font-weight:600}
+.big{font-stretch:112%;font-weight:800;font-size:clamp(34px,5vw,54px);line-height:1;letter-spacing:-.03em;color:var(--red);font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:.45em;letter-spacing:0}
+.d{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-top:4px;white-space:nowrap}
+.d.up{color:light-dark(#0a7a3d,#55d68c)}.d.dn{color:var(--red)}
+.tog{display:inline-flex;border:1px solid var(--ink);border-radius:6px;overflow:hidden}
+.tog button{border:0;border-radius:0;min-height:36px;padding:4px 12px;font-size:14px}
+.tog button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bar{display:flex;height:26px;border-radius:4px;overflow:hidden;background:var(--panel);margin:10px 0 6px}
+.bar span{height:100%}
+.leg{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:4px 8px;font-size:14px;align-items:center}
+.leg i{width:12px;height:12px;border-radius:2px;display:block}
+.leg b{font-variant-numeric:tabular-nums;font-weight:600}
+.dec{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:14px;margin-top:8px}
+.dec .t{height:12px;background:var(--red);border-radius:2px}
+.prog{height:4px;background:var(--panel);margin:10px 0 0;border-radius:2px;overflow:hidden}
+.prog span{display:block;height:100%;width:0;background:var(--red)}
+.msg{color:var(--red);font-size:14px;margin:8px 0 0}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.sub{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.sub h3{font-size:15px;margin:0 0 4px}
+.scroll{overflow-x:auto}
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--ink);margin-top:16px}
+.tabs button{border:0;border-radius:6px 6px 0 0;min-height:44px;font-stretch:112%;font-weight:800}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.trees{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px 40px;margin-top:18px;max-width:1300px}
+.tree ul{list-style:none;margin:0;padding:0 0 0 24px}
+.tree>ul{padding:0}
+.tree li{position:relative;padding:6px 0 6px 20px}
+.tree>ul>li{padding-left:0}
+.tree li li::before{content:'';position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--line)}
+.tree li li:last-child::before{bottom:auto;height:34px}
+.tree li li::after{content:'';position:absolute;left:0;top:34px;width:16px;border-top:2px solid var(--line)}
+.nd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg);max-width:420px}
+.nd b{font-stretch:112%;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.nd small{grid-column:1/-1;color:var(--mute);font-size:13px}
+.nd i{grid-column:1/-1;display:block;height:5px;border-radius:3px;background:var(--panel)}
+.nd i span{display:block;height:100%;border-radius:3px;background:var(--mute)}
+.nd.hit{border-color:var(--red)}.nd.hit b{color:var(--red)}.nd.hit i span{background:var(--red)}
+.nd.miss{border-style:dashed}.nd.miss b{color:var(--mute)}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;order:-1}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;flex-direction:column;gap:2px;border:0;padding:0}.stack td::before{content:attr(data-l);font-size:12px;color:var(--mute)}.stack td.nm{grid-column:1/-1}.grid4 .big{font-size:34px}}
+</style></head><body>
+<header class="band"><h1>Opening hand odds</h1>
+<p>Pokémon TCG Pocket. Enter your 20 cards and the cards you need, and 300,000 simulated games give the chance you'll have them by the end of turn 1 and turn 2.</p></header>
+<nav class="band tabs" style="padding-block:0" role="tablist"><button role="tab" id="tb-calc" aria-selected="true" data-tab="calculator">Calculator</button><button role="tab" id="tb-tree" aria-selected="false" data-tab="tree">Step-by-step tree</button></nav>
+<div id="v-tree" class="band" hidden>
+<div class="row" style="justify-content:space-between"><p class="hint" style="margin:0;max-width:70ch">How the games split at each step. The big number is the share of all games; the line under it is the share of the step above. Red boxes are hits, dashed boxes are misses.</p>
+<div class="tog" id="tog2"><button aria-pressed="true" data-o2="0">Going 1st</button><button aria-pressed="false" data-o2="1">Going 2nd</button></div></div>
+<div class="trees" id="trees"><p class="hint">Run the calculator first.</p></div></div>
+<div class="band wrap" id="v-calc">
+<div class="inputs">
+<section><h2>Turn-1 search cards <span class="count" id="cnt">0 / 20</span></h2>
+<p class="hint">These are played automatically when they help. Leave at 0 if not in your deck.</p>
+<div class="scroll"><table><thead><tr><th>Card</th><th>Copies</th><th>What the simulation does</th></tr></thead><tbody id="stap"></tbody></table></div></section>
+<section><h2>Rest of the deck</h2>
+<p class="hint">Pokémon need their stage. Evolves from, Water and HP matter only for Wallace; Mega ex matters for Serena. Tools and other cards are held, never played.</p>
+<table class="stack"><thead><tr><th>Name</th><th>Copies</th><th>Type</th><th>Evolves from</th><th>HP</th><th>Water</th><th>Mega ex</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<div class="row" style="margin-top:10px"><button id="addRow">Add card</button></div>
+<p class="note">Loaded with a sample Water list; card stats are illustrative, so edit them to your own deck.</p></section>
+<section><h2>What you need in hand or in play</h2>
+<p class="hint">Every row must be met. Within a row, any listed card counts (OR).</p>
+<div id="reqs"></div><button id="addReq">Add requirement</button>
+<h3 style="font-size:16px;margin:22px 0 4px">Starting Active</h3>
+<p class="hint">The game puts one random Basic from your deck into your opening hand, then deals 4 more cards at random. Tick the Basics you'd accept as your Active. A game counts only if that guaranteed Basic is one you ticked; other copies dealt in the 4 random cards don't count, and neither do later draws or searches. Leave all unticked if any Basic will do.</p>
+<div class="row" id="act"></div></section>
+<section><h2>Copycat</h2>
+<p class="hint">Opponent's hand size when you play Copycat. Your Basics in play and used Poké Balls are already out of your hand.</p>
+<div class="row"><label>Going 1st <input type="number" id="o1" min="0" max="10"></label><label>Going 2nd <input type="number" id="o2" min="0" max="10"></label></div></section>
+</div>
+<aside class="res"><div class="card">
+<button class="go" id="run">Run 300,000 games</button>
+<div class="prog"><span id="pg"></span></div>
+<p class="msg" id="msg" hidden></p>
+<div class="grid4" id="out">
+<div class="h"></div><div class="h">Going 1st</div><div class="h">Going 2nd</div>
+<div class="h">By turn 1</div><div class="big" id="r11">–</div><div class="big" id="r21">–</div>
+<div class="h">By turn 2</div><div class="big" id="r12">–</div><div class="big" id="r22">–</div></div>
+<p class="note" id="actp" hidden></p>
+<p class="note" id="same" hidden>Both players draw on turn 1, so turn order only changes Copycat. With no Copycat in the deck, the two columns are one run.</p>
+<div class="sub"><div class="row" style="justify-content:space-between"><h3>Where turn-1 hits come from</h3>
+<div class="tog" id="tog"><button aria-pressed="true" data-o="0">1st</button><button aria-pressed="false" data-o="1">2nd</button></div></div>
+<div class="bar" id="bar"></div><div class="leg" id="leg"></div></div>
+<div class="sub"><h3>Supporter that completed the hand</h3><p class="hint" style="margin:0">Share of all games where that Supporter was the missing piece.</p><div class="dec" id="dec"></div></div>
+<div class="sub"><h3>Compare deck versions</h3><p class="hint" style="margin:0 0 8px">Pin this result, change the list, run again. The differences show under each number.</p>
+<div class="row"><button id="pin" disabled>Pin as baseline</button><button id="unpin" hidden>Clear baseline</button></div></div>
+</div></aside></div>
+<script>
+{
+const STAP=[['ball','Poké Ball','item','Played whenever in hand; random Basic from deck'],['comm','Pokémon Communication','item','Swaps a Pokémon you don’t need for a random deck Pokémon'],['candy','Rare Candy','item','Held for turn 2'],['prof',"Professor's Research",'sup','Draw 2'],['serena','Serena','sup','Random Mega ex from deck'],['schoice',"Serena's Choice",'sup','Look at top 3, take the best'],['may','May','sup','2 random Pokémon in, 2 you don’t need back'],['copycat','Copycat','sup','Hand back, draw opponent’s hand size'],['juliana','Juliana','sup','Random Stage 2 from deck'],['wallace','Wallace','sup','Evolves a Water Pokémon (50 HP or less) in play from deck']];
+const KINDS=[['basic','Basic'],['s1','Stage 1'],['s2','Stage 2'],['item','Item'],['tool','Tool'],['sup','Supporter'],['other','Other']];
+const DEF={staples:{ball:2,comm:1,candy:2,prof:2,serena:0,schoice:0,may:1,copycat:0,juliana:0,wallace:1},
+rows:[{name:'Froakie',copies:2,kind:'basic',from:'',hp:50,water:true,mega:false},{name:'Frogadier',copies:1,kind:'s1',from:'Froakie',hp:70,water:true,mega:false},{name:'Greninja',copies:2,kind:'s2',from:'Frogadier',hp:120,water:true,mega:false},{name:'Magikarp',copies:2,kind:'basic',from:'',hp:30,water:true,mega:false},{name:'Mega Gyarados ex',copies:2,kind:'s1',from:'Magikarp',hp:220,water:true,mega:true},{name:'Giant Cape',copies:1,kind:'tool',from:'',hp:0,water:false,mega:false},{name:'Cyrus',copies:1,kind:'sup',from:'',hp:0,water:false,mega:false}],
+active:['Froakie'],reqs:[{n:1,names:['Froakie']},{n:1,names:['Greninja']},{n:1,names:['Rare Candy']}],o1:4,o2:4};
+let S;try{S=JSON.parse(localStorage.getItem('ptcgp-odds'))}catch(e){}
+if(!S||!S.rows)S=JSON.parse(JSON.stringify(DEF));if(!Array.isArray(S.active))S.active=[];
+let base=null,last=null,ord=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const save=()=>{try{localStorage.setItem('ptcgp-odds',JSON.stringify(S))}catch(e){}};
+const isPoke=k=>k==='basic'||k==='s1'||k==='s2';
+const names=()=>[...STAP.filter(s=>S.staples[s[0]]>0).map(s=>s[1]),...S.rows.filter(r=>r.name.trim()&&r.copies>0).map(r=>r.name.trim())];
+const total=()=>STAP.reduce((a,s)=>a+(+S.staples[s[0]]||0),0)+S.rows.reduce((a,r)=>a+(+r.copies||0),0);
+
+function drawStap(){$('stap').innerHTML=STAP.map(([k,n,,e])=>`<tr><td>${esc(n)}</td><td><select data-s="${k}" aria-label="${esc(n)} copies">${[0,1,2].map(v=>`<option ${S.staples[k]==v?'selected':''}>${v}</option>`).join('')}</select></td><td class="eff">${esc(e)}</td></tr>`).join('')}
+function drawRows(){$('rows').innerHTML=S.rows.map((r,i)=>{const p=isPoke(r.kind),dis=p?'':'disabled';return `<tr><td class="nm" data-l="Name"><input type="text" id="nm${i}" data-r="${i}" data-f="name" value="${esc(r.name)}" placeholder="Card name"></td><td data-l="Copies"><select data-r="${i}" data-f="copies">${[1,2].map(v=>`<option ${r.copies==v?'selected':''}>${v}</option>`).join('')}</select></td><td data-l="Type"><select data-r="${i}" data-f="kind">${KINDS.map(([v,l])=>`<option value="${v}" ${r.kind===v?'selected':''}>${l}</option>`).join('')}</select></td><td data-l="Evolves from"><input type="text" data-r="${i}" data-f="from" value="${esc(r.from)}" ${p&&r.kind!=='basic'?'':'disabled'}></td><td data-l="HP"><input type="number" data-r="${i}" data-f="hp" value="${r.hp||''}" ${dis}></td><td data-l="Water"><input type="checkbox" data-r="${i}" data-f="water" ${r.water?'checked':''} ${dis}></td><td data-l="Mega ex"><input type="checkbox" data-r="${i}" data-f="mega" ${r.mega?'checked':''} ${dis}></td><td><button class="x" data-del="${i}" aria-label="Remove card">×</button></td></tr>`}).join('')}
+function drawReqs(){const nm=names();$('reqs').innerHTML=S.reqs.map((q,i)=>`<div class="req"><span>At least</span><input type="number" min="1" max="4" data-q="${i}" value="${q.n}" aria-label="Minimum count"><span>of</span>${q.names.map((n,j)=>`${j?'<span class="or">or</span>':''}<span class="chip">${esc(n)}<button class="x" data-q="${i}" data-rm="${j}" aria-label="Remove ${esc(n)}">×</button></span>`).join('')}<select data-q="${i}" data-add="1" aria-label="Add a card"><option value="">${q.names.length?'+ or…':'+ card…'}</option>${nm.filter(n=>!q.names.includes(n)).map(n=>`<option>${esc(n)}</option>`).join('')}</select><button class="x" data-dq="${i}" aria-label="Remove requirement" style="margin-left:auto">×</button></div>`).join('');drawAct()}
+function drawAct(){const b=S.rows.filter(r=>r.kind==='basic'&&r.name.trim()&&r.copies>0).map(r=>r.name.trim());S.active=S.active.filter(n=>b.includes(n));$('act').innerHTML=b.length?b.map(n=>`<label class="chip" style="padding:6px 12px;gap:8px"><input type="checkbox" data-act="${esc(n)}" ${S.active.includes(n)?'checked':''}>${esc(n)}</label>`).join(''):'<span class="hint">No Basics in the list yet.</span>'}
+function upd(){const t=total();$('cnt').textContent=t+' / 20';$('cnt').classList.toggle('bad',t!==20);save()}
+function all(){drawStap();drawRows();drawReqs();$('o1').value=S.o1;$('o2').value=S.o2;upd()}
+
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.act!==undefined){const n=t.dataset.act;S.active=S.active.filter(x=>x!==n);if(t.checked)S.active.push(n);save()}
+ else if(t.dataset.s){S.staples[t.dataset.s]=+t.value;drawReqs();upd()}
+ else if(t.dataset.r!==undefined){const r=S.rows[+t.dataset.r],f=t.dataset.f;r[f]=t.type==='checkbox'?t.checked:(f==='copies'||f==='hp')?+t.value:t.value;if(f==='kind')drawRows();drawReqs();upd()}
+ else if(t.dataset.add){if(t.value)S.reqs[+t.dataset.q].names.push(t.value);drawReqs();save()}
+ else if(t.dataset.q!==undefined){S.reqs[+t.dataset.q].n=Math.max(1,+t.value||1);save()}
+ else if(t.id==='o1'||t.id==='o2'){S[t.id]=Math.max(0,+t.value||0);save()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.r!==undefined&&t.dataset.f==='name'){S.rows[+t.dataset.r].name=t.value;upd()}});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.del!==undefined){S.rows.splice(+t.dataset.del,1);drawRows();drawReqs();upd()}
+ else if(t.dataset.rm!==undefined){const q=S.reqs[+t.dataset.q];q.names.splice(+t.dataset.rm,1);drawReqs();save()}
+ else if(t.dataset.dq!==undefined){S.reqs.splice(+t.dataset.dq,1);drawReqs();save()}
+ else if(t.dataset.tab){location.hash=t.dataset.tab}
+ else if(t.dataset.o2!==undefined){ord=+t.dataset.o2;syncTog();show()}
+ else if(t.dataset.o!==undefined){ord=+t.dataset.o;syncTog();show()}});
+$('addRow').onclick=()=>{S.rows.push({name:'',copies:1,kind:'other',from:'',hp:0,water:false,mega:false});drawRows();upd();$('nm'+(S.rows.length-1)).focus()};
+$('addReq').onclick=()=>{S.reqs.push({n:1,names:[]});drawReqs();save()};
+
+function model(){
+ const C=[];
+ for(const[k,n,t]of STAP){const c=+S.staples[k]||0;if(c)C.push({name:n,copies:c,kind:t,eff:k})}
+ for(const r of S.rows){const n=r.name.trim();if(n&&r.copies)C.push({name:n,copies:+r.copies,kind:r.kind,from:(r.from||'').trim(),hp:+r.hp||0,water:!!r.water,mega:!!r.mega,eff:''})}
+ const seen=new Set();for(const c of C){if(seen.has(c.name))return{err:`“${c.name}” is listed twice; each name holds at most 2 copies.`};seen.add(c.name);c.poke=isPoke(c.kind)}
+ if(C.reduce((a,c)=>a+c.copies,0)!==20)return{err:'The deck must be exactly 20 cards.'};
+ if(!C.some(c=>c.kind==='basic'))return{err:'Add at least one Basic Pokémon.'};
+ const reqs=S.reqs.map(q=>({n:q.n,ids:q.names.map(n=>C.findIndex(c=>c.name===n)).filter(i=>i>=0)})).filter(q=>q.ids.length);
+ if(!reqs.length)return{err:'Add at least one card you need.'};
+ const deck0=[];C.forEach((c,i)=>{for(let k=0;k<c.copies;k++)deck0.push(i)});
+ const reqOf=C.map((_,i)=>reqs.filter(q=>q.ids.includes(i)));
+ const act=S.active.map(n=>C.findIndex(c=>c.name===n)).filter(i=>i>=0);
+ return{C,reqs,deck0,reqOf,act};
+}
+
+const KEYS=['t1n','t1i','t1','t2','ok','s1p','k2','m2n','m2i','s2p','m2'];
+function sim(M,opp,N){
+ const{C,reqs,deck0,reqOf}=M,act=M.act||[],n=C.length;
+ let s=(Math.random()*2**31)|1;
+ const rnd=k=>{s^=s<<13;s^=s>>>17;s^=s<<5;return(s>>>0)%k};
+ const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1),t=a[i];a[i]=a[j];a[j]=t}};
+ const have=new Int16Array(n);
+ let deck,hand,board,bs;
+ const sum=q=>{let t=0;for(const i of q.ids)t+=have[i];return t};
+ const met=()=>reqs.every(q=>sum(q)>=q.n);
+ const want=i=>reqOf[i].some(q=>sum(q)<q.n);
+ const need=i=>reqOf[i].some(q=>sum(q)-1<q.n);
+ const take=p=>{let c=0;for(const i of deck)if(p(i))c++;if(!c)return -1;let k=rnd(c);for(let j=0;j<deck.length;j++)if(p(deck[j])&&!k--){return deck.splice(j,1)[0]}return -1};
+ const draw=k=>{while(k--&&deck.length){const i=deck.pop();hand.push(i);have[i]++}};
+ const basics=()=>{for(let k=hand.length-1;k>=0;k--)if(C[hand[k]].kind==='basic'&&bs<4){board.push(hand[k]);hand.splice(k,1);bs++}};
+ const miss=(D,u,k)=>{k=Math.min(k,D);let p=1;for(let i=0;i<k;i++)p*=Math.max(0,D-u-i)/(D-i);return p};
+ const items=()=>{for(;;){
+  let k=hand.findIndex(i=>C[i].eff==='ball');
+  if(k>=0){hand.splice(k,1);const b=take(i=>C[i].kind==='basic');if(b>=0){hand.push(b);have[b]++}basics();continue}
+  k=hand.findIndex(i=>C[i].eff==='comm');
+  if(k>=0&&!met()){const g=hand.find(i=>C[i].poke&&!need(i));
+   if(g!==undefined&&deck.some(i=>C[i].poke&&want(i))){hand.splice(k,1);const p=take(i=>C[i].poke);hand.push(p);have[p]++;hand.splice(hand.indexOf(g),1);have[g]--;deck.push(g);shuf(deck);basics();continue}}
+  break}};
+ const wal=()=>{let best=0,bi=-1;for(let j=0;j<board.length;j++){const b=C[board[j]];if(!b.water||!b.hp||b.hp>50)continue;let e=0,w=0;for(const i of deck){const c=C[i];if(c.poke&&c.water&&c.from===b.name){e++;if(want(i))w++}}if(e&&w/e>best){best=w/e;bi=j}}return[best,bi]};
+ const score=(e,useful)=>{const D=deck.length;if(!D)return 0;
+  if(e==='prof'||e==='schoice'){let u=0;for(const i of deck)if(useful(i))u++;return 1-miss(D,u,e==='prof'?2:3)}
+  if(e==='serena'||e==='juliana'||e==='may'){let m=0,w=0;for(const i of deck){const c=C[i];if(e==='serena'?c.poke&&c.mega:e==='juliana'?c.kind==='s2':c.poke){m++;if(want(i))w++}}if(!m)return 0;return e==='may'?1-miss(m,w,2):w/m}
+  if(e==='copycat'){let h=0,u=0;for(const i of hand){if(C[i].eff==='copycat')continue;if(need(i))return 0;h++;if(useful(i))u++}for(const i of deck)if(useful(i))u++;return 1-miss(D+h,u,opp)-.01}
+  if(e==='wallace')return wal()[0];return 0};
+ const apply=e=>{
+  if(e==='prof')draw(2);
+  else if(e==='schoice'){const top=deck.splice(Math.max(0,deck.length-3));let pick=top.findIndex(want);if(pick<0)pick=top.findIndex(i=>C[i].eff==='ball'||C[i].eff==='comm');if(pick<0)pick=top.length-1;const i=top.splice(pick,1)[0];hand.push(i);have[i]++;deck.push(...top);shuf(deck)}
+  else if(e==='serena'||e==='juliana'){const i=take(i=>e==='serena'?C[i].poke&&C[i].mega:C[i].kind==='s2');if(i>=0){hand.push(i);have[i]++}}
+  else if(e==='may'){let g=0;for(let k=0;k<2;k++){const i=take(i=>C[i].poke);if(i>=0){hand.push(i);have[i]++;g++}}
+   while(g--){let k=hand.findIndex(i=>C[i].poke&&!need(i));if(k<0)k=hand.findIndex(i=>C[i].poke);const i=hand.splice(k,1)[0];have[i]--;deck.push(i)}shuf(deck)}
+  else if(e==='copycat'){for(const i of hand){deck.push(i);have[i]--}hand=[];shuf(deck);draw(opp)}
+  else if(e==='wallace'){const[,j]=wal();if(j>=0){const b=C[board[j]];const i=take(i=>C[i].poke&&C[i].water&&C[i].from===b.name);if(i>=0)have[i]++;board.splice(j,1)}}};
+ const R={d1:{},d2:{}};for(const k of KEYS)R[k]=0;
+ const turn=t=>{draw(1);basics();const a=met();items();const b=met();let sp=0;
+  if(!b){const effs=[...new Set(hand.filter(i=>C[i].kind==='sup'&&C[i].eff).map(i=>C[i].eff))];
+   if(effs.length){const ub=reqs.some(q=>sum(q)<q.n&&q.ids.some(i=>C[i].kind==='basic')),up=reqs.some(q=>sum(q)<q.n&&q.ids.some(i=>C[i].poke));
+    const useful=i=>want(i)||(C[i].eff==='ball'&&ub)||(C[i].eff==='comm'&&up);
+    let be='',bv=0;for(const e of effs){const v=score(e,useful);if(v>bv){bv=v;be=e}}
+    if(be){sp=1;hand.splice(hand.findIndex(i=>C[i].eff===be),1);apply(be);basics();items();if(met()){const d=t===1?R.d1:R.d2;d[be]=(d[be]||0)+1}}}}
+  return[a,b,met(),sp]};
+ for(let g=0;g<N;g++){
+  deck=deck0.slice();shuf(deck);hand=[take(i=>C[i].kind==='basic')];hand.push(...deck.splice(deck.length-4,4));
+  if(act.length&&!act.includes(hand[0]))continue;R.ok++;
+  have.fill(0);for(const i of hand)have[i]++;board=[];bs=0;const a=act.length?0:-1;if(a>=0){board.push(hand[a]);hand.splice(a,1);bs=1}
+  const x=turn(1);if(x[0])R.t1n++;if(x[1])R.t1i++;if(x[3])R.s1p++;if(x[2])R.t1++;
+  const y=turn(2);if(y[2])R.t2++;
+  if(x[2]){if(y[2])R.k2++}else{if(y[0])R.m2n++;if(y[1])R.m2i++;if(y[3])R.s2p++;if(y[2])R.m2++}}
+ return R;
+}
+
+function syncTog(){for(const b of $('tog').children)b.setAttribute('aria-pressed',+b.dataset.o===ord);for(const b of $('tog2').children)b.setAttribute('aria-pressed',+b.dataset.o2===ord)}
+function route(){const t=location.hash==='#tree'?'tree':'calculator';$('v-tree').hidden=t!=='tree';$('v-calc').hidden=t==='tree';$('tb-tree').setAttribute('aria-selected',t==='tree');$('tb-calc').setAttribute('aria-selected',t!=='tree')}
+window.addEventListener('hashchange',route);
+const node=(l,v,par,cls,kids)=>`<li><div class="nd ${cls||''}"><span>${l}</span><b>${pct(v)}%</b><small>${par>0?pct(Math.min(1,v/par))+'% of the step above':''}</small><i><span style="width:${(v*100).toFixed(2)}%"></span></i></div>${kids&&kids.length?'<ul>'+kids.join('')+'</ul>':''}</li>`;
+function tree(){const r=last[ord],ok=r.ok,sp=Math.max(0,r.t1-r.t1i),sm=Math.max(0,r.s1p-sp),ni=ok-r.t1i,miss1=ok-r.t1,e=.00005;
+ const t1n=[node('Hit with the opening 6 cards',r.t1n,ok,'hit'),node('Not yet',ok-r.t1n,ok,'',[node('Hit with Poké Ball / Communication',r.t1i-r.t1n,ok-r.t1n,'hit'),node('Not yet',ni,ok-r.t1n,'',[node('Hit with the Supporter',sp,ni,'hit'),node('Supporter played, still missing',sm,ni,'miss'),node('No useful Supporter in hand',Math.max(0,ni-r.s1p),ni,'miss')])])];
+ const root1=r.hasAct?[node('Guaranteed Basic is your Active',ok,1,'',t1n),node('Wrong Active',1-ok,1,'miss')]:t1n;
+ const m2s=Math.max(0,r.m2-r.m2i),ni2=miss1-r.m2i;
+ const t2=[node('Hit with the turn-2 draw',r.m2n,miss1,'hit'),node('Not yet',miss1-r.m2n,miss1,'',[node('Hit with Poké Ball / Communication',r.m2i-r.m2n,miss1-r.m2n,'hit'),node('Not yet',ni2,miss1-r.m2n,'',[node('Hit with the Supporter',m2s,ni2,'hit'),node('Missed by end of turn 2',Math.max(0,ni2-m2s),ni2,'miss')])])];
+ const kept=r.t1-r.k2>e?[node('Still complete on turn 2',r.k2,r.t1,'hit'),node('Broken by a shuffle-back',r.t1-r.k2,r.t1,'miss')]:[];
+ $('trees').innerHTML=`<div class="tree"><h2>Turn 1</h2><ul>${node('All games',1,0,'',root1)}</ul></div><div class="tree"><h2>Turn 2</h2><ul>${node('Complete after turn 1',r.t1,ok,'hit',kept)}${node('Still missing after turn 1',miss1,ok,'',t2)}</ul></div><p class="note" style="grid-column:1/-1">Turn 2 total: ${pct(r.t2)}% of all games.</p>`}
+const NAME=Object.fromEntries(STAP.map(s=>[s[0],s[1]]));
+const pct=v=>(v*100).toFixed(1);
+function cell(id,v,b){$(id).innerHTML=`${pct(v)}<small>%</small>`+(b==null?'':`<span class="d ${v-b>.0005?'up':v-b<-.0005?'dn':''}">${v-b>=0?'+':''}${pct(v-b)} pts vs baseline</span>`)}
+function show(){if(!last)return;tree();const B=base;
+ [[0,1,'r11','t1'],[1,1,'r21','t1'],[0,2,'r12','t2'],[1,2,'r22','t2']].forEach(([o,,id,k])=>cell(id,last[o][k],B?B[o][k]:null));
+ const A=last[0];$('actp').hidden=A.ok>=1;$('actp').textContent=`The guaranteed Basic is an accepted Active in ${pct(A.ok)}% of games. Every other game counts as a miss.`;
+ const r=last[ord],nat=r.t1n,it=r.t1i-r.t1n,sp=r.t1-r.t1i,miss=1-r.t1;
+ const seg=[['Natural 6 cards',nat,'var(--red)'],['Added by items',it,'var(--red2)'],['Added by Supporter',sp,'var(--red3)'],['Missed',miss,'transparent']];
+ $('bar').innerHTML=seg.map(([,v,c])=>`<span style="width:${(v*100).toFixed(2)}%;background:${c}"></span>`).join('');
+ $('leg').innerHTML=seg.map(([l,v,c])=>`<i style="background:${c};${c==='transparent'?'border:1px solid var(--line)':''}"></i><span>${l}</span><b>${pct(v)}%</b>`).join('');
+ const rows=Object.keys(NAME).map(k=>[k,r.d1[k]||0,r.d2[k]||0]).filter(x=>x[1]||x[2]),mx=Math.max(.001,...rows.map(x=>x[1]+x[2]));
+ $('dec').innerHTML=rows.length?rows.map(([k,a,b])=>`<span>${esc(NAME[k])}</span><span class="t" style="width:${((a+b)/mx*100).toFixed(1)}%"></span><b style="font-variant-numeric:tabular-nums;white-space:nowrap">T1 ${pct(a)}% · T2 ${pct(b)}%</b>`).join(''):'<span class="hint" style="grid-column:1/-1">No Supporter was ever the missing piece.</span>'}
+
+const N=300000,CH=20000;
+$('run').onclick=()=>{const M=model(),m=$('msg');if(M.err){m.textContent=M.err;m.hidden=false;return}m.hidden=true;
+ const hasCopy=M.C.some(c=>c.eff==='copycat'),orders=hasCopy?[S.o1,S.o2]:[S.o1];$('same').hidden=hasCopy;
+ const acc=orders.map(()=>{const o={d1:{},d2:{}};for(const k of KEYS)o[k]=0;return o});let done=0;const tot=N*orders.length;$('run').disabled=true;
+ const step=()=>{const o=Math.floor(done/N);const r=sim(M,orders[o],CH),a=acc[o];
+  for(const k of KEYS)a[k]+=r[k];for(const d of['d1','d2'])for(const k in r[d])a[d][k]=(a[d][k]||0)+r[d][k];
+  done+=CH;$('pg').style.width=(done/tot*100)+'%';
+  if(done<tot)return setTimeout(step,0);
+  const f=a=>({...Object.fromEntries(KEYS.map(k=>[k,a[k]/N])),hasAct:M.act.length>0,d1:Object.fromEntries(Object.entries(a.d1).map(([k,v])=>[k,v/N])),d2:Object.fromEntries(Object.entries(a.d2).map(([k,v])=>[k,v/N]))});
+  last=acc.map(f);if(!hasCopy)last[1]=last[0];$('run').disabled=false;$('pin').disabled=false;show()};
+ setTimeout(step,0)};
+$('pin').onclick=()=>{base=last;$('unpin').hidden=false;show()};
+$('unpin').onclick=()=>{base=null;$('unpin').hidden=true;show()};
+all();route();$('run').click();
+}
+</script></body></html>
