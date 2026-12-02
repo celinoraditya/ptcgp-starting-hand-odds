@@ -148,7 +148,7 @@ button:disabled{opacity:.5;cursor:default}
 <div class="sub"><h3>Most likely way to get there</h3><p class="hint" style="margin:0 0 8px">The most common sequence among the games that reached the target, for the turn order selected above.</p><div id="lines"></div></div>
 <div class="sub"><h3>Compare deck versions</h3><p class="hint" style="margin:0 0 8px">Pin this result, change the list, run again. The differences show under each number.</p>
 <div class="row"><button id="pin" disabled>Pin as baseline</button><button id="unpin" hidden>Clear baseline</button></div></div>
-<div class="sub"><h3>Suggest a swap</h3><p class="hint" style="margin:0 0 8px">Tries every one-card swap: remove 1 copy of a card in your deck, add 1 copy of a search or switch card or a second copy of a card you already run. Each swap is screened with 5,000 games, then the best are rechecked with 100,000. It only knows this target, so ignore swaps that cut cards you need for other reasons.</p>
+<div class="sub"><h3>Suggest a swap</h3><p class="hint" style="margin:0 0 8px">Tries every one-card swap: remove 1 copy of a card in your deck, add 1 copy of a search or switch card or a second copy of a card you already run. Each swap is screened with 5,000 games, then the best are rechecked with 100,000. Each swap is also compared with adding a card that does nothing; when the added card adds nothing, it says so. It only knows this target, so ignore swaps that cut cards you need for other reasons.</p>
 <div class="row"><label>Improve <select id="tObj"><option value="t1">turn 1</option><option value="t2" selected>turn 2</option></select></label><button id="tune">Find swaps</button></div>
 <div class="prog"><span id="pg2"></span></div><div id="swaps"></div></div>
 </div></aside></div>
@@ -400,21 +400,22 @@ function swaps(){const out=[],cl=()=>JSON.parse(JSON.stringify({staples:S.staple
  S.rows.forEach((r,i)=>{if(r.name.trim()&&r.copies>0)rem.push({n:r.name.trim(),f:st=>{st.rows[i].copies--;if(!st.rows[i].copies)st.rows[i].name=''}})});
  const add=[];for(const s of STAP)if(cnt(s[1])<2)add.push({n:s[1],f:st=>{st.staples[s[0]]=(+st.staples[s[0]]||0)+1}});
  const seen=new Set();S.rows.forEach((r,i)=>{const n=r.name.trim();if(n&&!seen.has(n)&&cnt(n)===1&&r.copies===1){seen.add(n);add.push({n,f:st=>{st.rows[i].copies=2}})}});
- for(const a of rem)for(const b of add)if(a.n!==b.n){const st=cl();a.f(st);b.f(st);out.push({rm:a.n,ad:b.n,st})}
+ const FILL={name:'Filler card',copies:1,kind:'other',from:'',hp:0,el:'',ret:0,mega:false};
+ for(const a of rem){const fs=cl();a.f(fs);fs.rows.push({...FILL});for(const b of add)if(a.n!==b.n){const st=cl();a.f(st);b.f(st);out.push({rm:a.n,ad:b.n,st,fs})}}
  return out}
 $('tune').onclick=()=>{const M0=model(),m=$('msg');if(M0.err){m.textContent=M0.err;m.hidden=false;return}m.hidden=true;
  const k=$('tObj').value,sec=ord===1,opp=sec?S.o2:S.o1,L=swaps(),SN=5000,CN=100000;let i=0;const res=[];$('tune').disabled=true;$('swaps').innerHTML='';
  const val=(M,n)=>{const r=sim(M,opp,n,sec,1);return[r.t1/n,r.t2/n]};
  const step=()=>{const t0=performance.now();while(i<L.length&&performance.now()-t0<60){const M=model(L[i].st);if(!M.err)res.push({...L[i],M,v:val(M,SN)});i++}
   $('pg2').style.width=(i/L.length*70)+'%';if(i<L.length)return setTimeout(step,0);
-  const ki=k==='t1'?0:1;res.sort((a,b)=>b.v[ki]-a.v[ki]);const top=res.slice(0,6);let j=-1;const base={};
-  const conf=()=>{if(j<0){base.v=val(M0,CN)}else{top[j].v=val(top[j].M,CN)}j++;$('pg2').style.width=(70+j/top.length*30)+'%';if(j<top.length)return setTimeout(conf,0);
-   top.sort((a,b)=>b.v[ki]-a.v[ki]);const better=top.filter(x=>x.v[ki]-base.v[ki]>.003);$('tune').disabled=false;
+  const ki=k==='t1'?0:1;res.sort((a,b)=>b.v[ki]-a.v[ki]);const per={},top=[];for(const x of res){if(top.length>=6)break;if((per[x.rm]=(per[x.rm]||0)+1)<=2)top.push(x)}let j=-1;const base={},fv={};
+  const conf=()=>{if(j<0){base.v=val(M0,CN)}else{const x=top[j];x.v=val(x.M,CN);if(!fv[x.rm]){const FM=model(x.fs);fv[x.rm]=FM.err?[0,0]:val(FM,CN)}x.fill=x.v[ki]-fv[x.rm][ki]<.003}j++;$('pg2').style.width=(70+j/top.length*30)+'%';if(j<top.length)return setTimeout(conf,0);
+   top.sort((a,b)=>b.v[ki]-a.v[ki]);const seenF=new Set(),better=top.filter(x=>x.v[ki]-base.v[ki]>.003).filter(x=>!x.fill||(!seenF.has(x.rm)&&seenF.add(x.rm)));$('tune').disabled=false;
    const f=(v,b)=>{const d=v-b;return `${pct(v)}% <span class="${d>.0005?'up':d<-.0005?'dn':''}">(${d>=0?'+':''}${pct(d)})</span>`};
-   $('swaps').innerHTML=`<p class="hint" style="margin:10px 0 0">Now, going ${sec?'2nd':'1st'}: turn 1 ${pct(base.v[0])}%, turn 2 ${pct(base.v[1])}%.</p>`+(better.length?better.map((x,q)=>`<div class="sw"><span>\u2212 1 ${esc(x.rm)}<br>+ 1 ${esc(x.ad)}</span><button data-sw="${q}">Apply</button><small>Turn 1 ${f(x.v[0],base.v[0])} \u00b7 Turn 2 ${f(x.v[1],base.v[1])}</small></div>`).join(''):'<p class="hint">No single swap improves this by more than 0.3 points. The list is already close to the best for this target.</p>');
+   $('swaps').innerHTML=`<p class="hint" style="margin:10px 0 0">Now, going ${sec?'2nd':'1st'}: turn 1 ${pct(base.v[0])}%, turn 2 ${pct(base.v[1])}%.</p>`+(better.length?better.map((x,q)=>`<div class="sw"><span>\u2212 1 ${esc(x.rm)}<br>${x.fill?'+ 1 card of your choice that isn\u2019t a Basic Pok\u00e9mon <span class="hint">(the gain comes from cutting '+esc(x.rm)+'; no listed card adds to it)</span>':'+ 1 '+esc(x.ad)}</span><button data-sw="${q}">${x.fill?'Remove':'Apply'}</button><small>Turn 1 ${f(x.v[0],base.v[0])} \u00b7 Turn 2 ${f(x.v[1],base.v[1])}</small></div>`).join(''):'<p class="hint">No single swap improves this by more than 0.3 points. The list is already close to the best for this target.</p>');
    window._sw=better};setTimeout(conf,0)};
  setTimeout(step,0)};
-document.addEventListener('click',e=>{const t=e.target.closest('[data-sw]');if(!t)return;const x=window._sw[+t.dataset.sw];S.staples=x.st.staples;S.rows=x.st.rows.filter(r=>r.name.trim()||r.copies);all();$('swaps').innerHTML='<p class="hint">Applied. Running the new list\u2026</p>';$('run').click()});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-sw]');if(!t)return;const x=window._sw[+t.dataset.sw];if(x.fill){S.staples=x.fs.staples;S.rows=x.fs.rows.filter(r=>r.name!=='Filler card'&&(r.name.trim()||r.copies));S.rows.push({name:'',copies:1,kind:'other',from:'',hp:0,el:'',ret:0,mega:false});all();$('swaps').innerHTML='<p class="hint">Removed. Add a card of your choice in the new empty row, then run.</p>';$('nm'+(S.rows.length-1)).focus();return}S.staples=x.st.staples;S.rows=x.st.rows.filter(r=>r.name.trim()||r.copies);all();$('swaps').innerHTML='<p class="hint">Applied. Running the new list\u2026</p>';$('run').click()});
 $('pin').onclick=()=>{base=last;$('unpin').hidden=false;show()};
 $('unpin').onclick=()=>{base=null;$('unpin').hidden=true;show()};
 all();route();$('run').click();
